@@ -1,0 +1,28 @@
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.exe
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.deps.json
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.runtimeconfig.json
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.dll
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.pdb
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.GeneratedMSBuildEditorConfig.editorconfig
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.AssemblyInfoInputs.cache
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.AssemblyInfo.cs
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.csproj.CoreCompileInputs.cache
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.dll
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\obj\Debug\net9.0-windows\refint\ShortcutOverlay.dll
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.pdb
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.genruntimeconfig.cache
+E:\Personal\文件\ChatGPT\Chat Skill\ShortcutOverlay\obj\Debug\net9.0-windows\ref\ShortcutOverlay.dll
+C:\Users\PIN\Desktop\git\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.exe
+C:\Users\PIN\Desktop\git\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.deps.json
+C:\Users\PIN\Desktop\git\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.runtimeconfig.json
+C:\Users\PIN\Desktop\git\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.dll
+C:\Users\PIN\Desktop\git\ShortcutOverlay\bin\Debug\net9.0-windows\ShortcutOverlay.pdb
+C:\Users\PIN\Desktop\git\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\PIN\Desktop\git\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.AssemblyInfoInputs.cache
+C:\Users\PIN\Desktop\git\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.AssemblyInfo.cs
+C:\Users\PIN\Desktop\git\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.csproj.CoreCompileInputs.cache
+C:\Users\PIN\Desktop\git\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.dll
+C:\Users\PIN\Desktop\git\ShortcutOverlay\obj\Debug\net9.0-windows\refint\ShortcutOverlay.dll
+C:\Users\PIN\Desktop\git\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.pdb
+C:\Users\PIN\Desktop\git\ShortcutOverlay\obj\Debug\net9.0-windows\ShortcutOverlay.genruntimeconfig.cache
+C:\Users\PIN\Desktop\git\ShortcutOverlay\obj\Debug\net9.0-windows\ref\ShortcutOverlay.dll

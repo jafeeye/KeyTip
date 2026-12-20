@@ -1,0 +1,2 @@
+C:\Users\PIN\Desktop\git\ShortcutOverlay\publish\win-x64-updated\settings.json
+C:\Users\PIN\Desktop\git\ShortcutOverlay\publish\win-x64-updated\KeyTip.exe
