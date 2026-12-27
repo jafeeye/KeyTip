@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Win32;
@@ -27,6 +27,7 @@ public sealed class ShortcutItem
     public string Command { get; set; } = "";
     public string Keys { get; set; } = "";
     public string Description { get; set; } = "";
+    public int Layer { get; set; }
 }
 
 public sealed class ShortcutData
@@ -40,7 +41,7 @@ public sealed class ShortcutData
 
 public sealed class SoftwareProfile { public string Name { get; set; } = ""; public string WindowKeyword { get; set; } = ""; public List<ShortcutItem> Items { get; set; } = []; }
 
-public sealed class OverlayForm : Form
+public sealed partial class OverlayForm : Form
 {
     private readonly string _dataFile = Path.Combine(AppContext.BaseDirectory, "shortcuts.json");
     private readonly List<ShortcutItem> _items = [];
@@ -70,7 +71,7 @@ public sealed class OverlayForm : Form
     {
         Text = "KeyTip"; Icon = AppIcon.Load(); StartPosition = FormStartPosition.CenterScreen; MinimumSize = new Size(1100, 780); Size = new Size(1500, 980); FormBorderStyle = FormBorderStyle.None; Padding = new Padding(1);
         BackColor = bg; ForeColor = Color.Gainsboro; Font = new Font("Microsoft JhengHei UI", 10); DoubleBuffered = true;
-        _startHidden = settings.show == 0; LoadItems(); if (!string.IsNullOrWhiteSpace(settings.keytip)) _managerHotkey = NormalizeHotkey(settings.keytip); _showAllHotkey = "Win + K"; _search.TextChanged += (_, _) => { _query = _search.Text; Invalidate(); }; Controls.Add(_search); _keyboardAddHitTarget.Click += (_, _) => { _mode = "鍵盤"; EditItem(null); }; Controls.Add(_keyboardAddHitTarget);
+        _startHidden = settings.show == 0; LoadItems(); if (!string.IsNullOrWhiteSpace(settings.keytip)) _managerHotkey = NormalizeHotkey(settings.keytip); _showAllHotkey = "Win + K"; _search.TextChanged += (_, _) => { _query = _search.Text; Invalidate(); }; Controls.Add(_search); _keyboardAddHitTarget.Click += (_, _) => { _mode = "鍵盤"; EditItem(null); }; Controls.Add(_keyboardAddHitTarget); InitializeManager();
     }
     protected override void SetVisibleCore(bool value) { if (!_initialVisibilityHandled && value) { _initialVisibilityHandled = true; if (_startHidden) value = false; } base.SetVisibleCore(value); }
     private static string NormalizeHotkey(string value) => string.Join(" + ", value.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(p => p.Equals("ctrl", StringComparison.OrdinalIgnoreCase) ? "Ctrl" : p.Equals("alt", StringComparison.OrdinalIgnoreCase) ? "Alt" : p.Equals("shift", StringComparison.OrdinalIgnoreCase) ? "Shift" : p.Equals("win", StringComparison.OrdinalIgnoreCase) ? "Win" : p.ToUpperInvariant()));
@@ -106,18 +107,15 @@ public sealed class OverlayForm : Form
         _hideHotspotRect = new Rectangle(ClientSize.Width - 184, 0, 46, 38);
         DrawTitleButton(g, _hideHotspotRect, "—", _hideHotspotRect.Contains(_mousePoint) ? Color.FromArgb(66, 72, 75) : bg);
         DrawTitleButton(g, _minRect, "—", _minRect.Contains(_mousePoint) ? Color.FromArgb(66, 72, 75) : bg); DrawTitleButton(g, _maxRect, WindowState == FormWindowState.Maximized ? "❐" : "□", _maxRect.Contains(_mousePoint) ? Color.FromArgb(66, 72, 75) : bg); DrawTitleButton(g, _closeRect, "×", _closeRect.Contains(_mousePoint) ? Color.FromArgb(170, 55, 55) : bg);
-        DrawText(g, "鍵盤快捷鍵", 22, FontStyle.Bold, Color.WhiteSmoke, pad, 20); DrawText(g, "目前的預設", 10, FontStyle.Regular, Color.Silver, pad, 76);
-        _keyboardTabRect = new Rectangle(ClientSize.Width - 285, 68, 112, 38); _mouseTabRect = new Rectangle(ClientSize.Width - 165, 68, 112, 38); DrawBox(g, _keyboardTabRect, _mode == "鍵盤" ? Color.FromArgb(45, 72, 66) : keyBg, line, 8); DrawCentered(g, "鍵盤", _keyboardTabRect, 10, _mode == "鍵盤" ? accent : Color.Silver); DrawBox(g, _mouseTabRect, _mode == "滑鼠" ? Color.FromArgb(45, 72, 66) : keyBg, line, 8); DrawCentered(g, "滑鼠", _mouseTabRect, 10, _mode == "滑鼠" ? accent : Color.Silver);
-        var presetRect = new Rectangle(pad + 125, 68, 230, 38); DrawBox(g, presetRect, keyBg, line, 8); if (_presetCombo == null) { _presetCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = keyBg, ForeColor = Color.Gainsboro, Font = new Font("Microsoft JhengHei UI", 10) }; _presetCombo.SelectedIndexChanged += (_, _) => { var selected = _presetCombo.SelectedItem?.ToString() ?? "目前軟體"; if (selected == "+ 新增軟體…") { AddProfile(); RefreshProfiles(); return; } _preset = selected; _activeProfile = _profiles.FirstOrDefault(p => p.Name == selected); _items.Clear(); if (_activeProfile != null) _items.AddRange(_activeProfile.Items); else if (selected == "Windows") LoadWindowsPreset(); SaveItems(); Invalidate(); }; Controls.Add(_presetCombo); RefreshProfiles(); } _presetCombo.Bounds = new Rectangle(presetRect.X + 8, presetRect.Y + 4, presetRect.Width - 16, presetRect.Height - 8);
-        _saveRect = new Rectangle(presetRect.Right + 12, 68, 115, 38); DrawBox(g, _saveRect, keyBg, line, 8); DrawCentered(g, "儲存變更", _saveRect, 10, Color.Silver);
-        _hotkeyRect = new Rectangle(_saveRect.Right + 12, 68, 175, 38); DrawBox(g, _hotkeyRect, keyBg, line, 8); DrawCentered(g, "總覽鍵：" + _showAllHotkey, _hotkeyRect, 9, Color.Silver);
-        _addRect = new Rectangle(ClientSize.Width - pad - 342, 68, 164, 38); DrawBox(g, _addRect, Color.FromArgb(42, 76, 67), Color.FromArgb(58, 122, 105), 8); DrawCentered(g, "+ 新增鍵盤快捷鍵", _addRect, 9, accent); _keyboardAddHitTarget.Bounds = _addRect;
-        _addMouseRect = new Rectangle(ClientSize.Width - pad - 168, 68, 168, 38); DrawBox(g, _addMouseRect, Color.FromArgb(48, 59, 78), Color.FromArgb(69, 91, 124), 8); DrawCentered(g, "+ 新增滑鼠快捷鍵", _addMouseRect, 9, Color.FromArgb(160, 194, 235));
-        _keyboardRect = new Rectangle(pad, 126, width, 224); DrawBox(g, _keyboardRect, surface, line, 12); if (_mode == "鍵盤") DrawKeyboard(g); else DrawMousePanel(g);
-        int bodyTop = 370, bodyHeight = ClientSize.Height - bodyTop - 30, leftWidth = (int)(width * .72);
+        DrawManagerHeader(g, pad, width);
+        _keyboardRect = new Rectangle(pad, 214, width, 296);
+        DrawBox(g, _keyboardRect, surface, line, 12);
+        DrawKeyboardControls(g);
+        DrawKeyboard(g);
+        int bodyTop = 530, bodyHeight = ClientSize.Height - bodyTop - 30, leftWidth = (int)(width * .72);
         _listRect = new Rectangle(pad, bodyTop, leftWidth, bodyHeight); _detailRect = new Rectangle(pad + leftWidth + 16, bodyTop, width - leftWidth - 16, bodyHeight);
         DrawBox(g, _listRect, surface, line, 12); DrawBox(g, _detailRect, surface, line, 12); DrawCategories(g); DrawList(g); DrawDetails(g);
-        var searchRect = new Rectangle(_listRect.X + 160, _listRect.Y + 13, _listRect.Width - 180, 34); DrawBox(g, searchRect, bg, line, 7); _search.Bounds = new Rectangle(searchRect.X + 10, searchRect.Y + 4, searchRect.Width - 20, 26);
+
     }
     private readonly string[] MouseActionNames = ["左鍵", "右鍵", "中鍵", "側鍵 B4", "側鍵 B5", "側鍵 B6", "側鍵 B7", "側鍵 B8", "側鍵 B9", "側鍵 B10", "側鍵 B11", "側鍵 B12", "側鍵 B13", "向上滾動", "向下滾動", "左傾斜", "右傾斜"];
     private void DrawMousePanel(Graphics g)
@@ -138,24 +136,23 @@ public sealed class OverlayForm : Form
     }
     private void DrawMouseTag(Graphics g, string text, Rectangle r) { using var b = new SolidBrush(Color.FromArgb(47, 79, 112)); g.FillRectangle(b, r); DrawCentered(g, text, r, 9, Color.WhiteSmoke); }
     private string? HitMouseKey(Point p) { int lx = _keyboardRect.X + 16, ly = _keyboardRect.Y + 46, rh = Math.Min(29, (_keyboardRect.Height - 48) / MouseActionNames.Length); for (int i=0;i<MouseActionNames.Length;i++) if (new Rectangle(lx, ly+i*rh, 430, rh-2).Contains(p)) return MouseActionNames[i]; return null; }
-    private void SelectMouseAction(string action) { _mode = "滑鼠"; _selected = _items.FirstOrDefault(i => i.Category == "滑鼠" && i.Command == action); using var form = new ShortcutEditForm(_selected ?? new ShortcutItem { Category="滑鼠", Command=action, Keys=action }); if (form.ShowDialog(this) == DialogResult.OK && form.Result != null) { form.Result.Category = "滑鼠"; form.Result.Command = action; if (_selected == null) _items.Add(form.Result); else { _selected.Keys = form.Result.Keys; _selected.Description = form.Result.Description; } _preset = "自訂快捷鍵"; _selected = form.Result; SaveItems(); } Invalidate(); }
+    private void SelectMouseAction(string action) { _mode = "滑鼠"; _selected = _items.FirstOrDefault(i => i.Category == "滑鼠" && i.Command == action); using var form = new ShortcutEditForm(_selected ?? new ShortcutItem { Category="滑鼠", Command=action, Keys=action }); if (form.ShowDialog(this) == DialogResult.OK && form.Result != null) { form.Result.Category = "滑鼠"; form.Result.Command = action; if (_selected == null) _items.Add(form.Result); else { _selected.Keys = form.Result.Keys; _selected.Description = form.Result.Description; } _selected = form.Result; SaveItems(); } Invalidate(); }
     private void DrawKeyboard(Graphics g)
     {
-        int x0 = _keyboardRect.X + 14, y0 = _keyboardRect.Y + 14, gap = 5, kw = Math.Max(47, (_keyboardRect.Width - 40) / 16), kh = 34;
-        string[] top = ["Esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
-        for (int i = 0; i < top.Length; i++) DrawKey(g, top[i], new Rectangle(x0 + i * (kw + gap), y0, kw, kh));
-        string[][] rows = [["`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Backspace"], ["Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\"], ["Caps", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "Enter"], ["Shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "Shift"], ["Ctrl", "Win", "Alt", "Space", "Alt", "Ctrl", "←", "↑", "↓", "→"]];
-        for (int r = 0; r < rows.Length; r++) { int y = y0 + (r + 1) * (kh + 5), x = x0; foreach (var k in rows[r]) { int w = k is "Backspace" or "Enter" or "Caps" ? kw + 22 : k == "Shift" ? kw + 27 : k == "Space" ? kw * 5 + gap * 4 : kw; DrawKey(g, k, new Rectangle(x, y, w, kh)); x += w + gap; } }
+        _keyHits.Clear();
+        foreach (var (key, rect) in KeyboardKeys()) { _keyHits.Add((key, rect)); DrawMappedKey(g, key, rect); }
     }
-    private void DrawKey(Graphics g, string key, Rectangle rect) { bool active = _selected != null && _selected.Keys.Split('+').Any(k => k.Trim().Equals(key, StringComparison.OrdinalIgnoreCase)); DrawBox(g, rect, active ? Color.FromArgb(44, 70, 64) : keyBg, active ? accent : line, 6); using var f = new Font(Font.FontFamily, 9); var sz = g.MeasureString(key, f); using var b = new SolidBrush(active ? accent : Color.Silver); g.DrawString(key, f, b, rect.X + (rect.Width - sz.Width) / 2, rect.Y + (rect.Height - sz.Height) / 2); int count = _items.Count(i => i.Keys.Split('+').Any(k => k.Trim().Equals(key, StringComparison.OrdinalIgnoreCase))); if (count > 0) DrawText(g, count.ToString(), 8, FontStyle.Regular, Color.Gray, rect.Right - 14, rect.Y + 2); }
-    private void DrawCategories(Graphics g) { DrawText(g, "快捷鍵類別", 11, FontStyle.Bold, Color.WhiteSmoke, _listRect.X + 16, _listRect.Y + 16); int y = _listRect.Y + 96; foreach (var cat in _categories) { var r = new Rectangle(_listRect.X + 10, y, 145, 36); bool active = cat == _category; if (active) DrawBox(g, r, Color.FromArgb(43, 49, 51), line, 6); DrawText(g, active ? "●  " + cat : "   " + cat, 10, active ? FontStyle.Bold : FontStyle.Regular, active ? accent : Color.Silver, r.X + 5, r.Y + 9); y += 41; } using var p = new Pen(line); g.DrawLine(p, _listRect.X + 158, _listRect.Y, _listRect.X + 158, _listRect.Bottom); }
-    private List<ShortcutItem> Filtered() => _items.Where(i => (_category == "全部" || i.Category == _category) && (string.IsNullOrWhiteSpace(_query) || (i.Command + i.Keys + i.Description).Contains(_query, StringComparison.OrdinalIgnoreCase))).ToList();
+
+    private void DrawCategories(Graphics g) { DrawText(g, "快捷鍵類別", 11, FontStyle.Bold, Color.WhiteSmoke, _listRect.X + 16, _listRect.Y + 16); int y = _listRect.Y + 96; foreach (var cat in ManagerCategories()) { if (y + 36 > _listRect.Bottom) break; var r = new Rectangle(_listRect.X + 10, y, 145, 36); bool active = cat == _category; if (active) DrawBox(g, r, Color.FromArgb(43, 49, 51), line, 6); DrawText(g, active ? "●  " + cat : "   " + cat, 10, active ? FontStyle.Bold : FontStyle.Regular, active ? accent : Color.Silver, r.X + 5, r.Y + 9); y += 41; } using var p = new Pen(line); g.DrawLine(p, _listRect.X + 158, _listRect.Y, _listRect.X + 158, _listRect.Bottom); }
+    private List<ShortcutItem> Filtered() => _items.Where(MatchesFilters).ToList();
+
     private void DrawList(Graphics g) { int x = _listRect.X + 172, y = _listRect.Y + 14, w = _listRect.Width - 190; const int shortcutWidth = 184; int divider = x + w - shortcutWidth - 12; DrawText(g, "命令", 10, FontStyle.Bold, Color.Silver, x + 12, y + 9); DrawText(g, "快捷鍵", 9, FontStyle.Bold, Color.Silver, divider + 8, y + 9); using (var p = new Pen(line)) { g.DrawLine(p, x, y + 37, x + w, y + 37); g.DrawLine(p, divider, y + 3, divider, y + 36); } var list = Filtered(); int rowY = y + 38; int visible = Math.Max(1, (_listRect.Bottom - rowY - 8) / 42); _listScroll = Math.Clamp(_listScroll, 0, Math.Max(0, list.Count - visible)); for (int i = _listScroll; i < list.Count && rowY + 42 < _listRect.Bottom; i++, rowY += 42) { var item = list[i]; var r = new Rectangle(x, rowY, w, 42); bool sel = item == _selected; if (sel) DrawBox(g, r, Color.FromArgb(42, 47, 49), line, 2); DrawSingleLine(g, item.Command, new Rectangle(r.X + 12, r.Y + 7, Math.Max(50, divider - r.X - 24), 28), 10, sel ? FontStyle.Bold : FontStyle.Regular, sel ? Color.WhiteSmoke : Color.Silver); DrawSingleLine(g, item.Keys, new Rectangle(divider + 8, r.Y + 7, shortcutWidth - 22, 28), 9, FontStyle.Regular, sel ? accent : Color.Silver); using var p = new Pen(line); g.DrawLine(p, r.X, r.Bottom, r.Right, r.Bottom); } if (list.Count == 0) DrawText(g, "沒有符合的快捷鍵", 10, FontStyle.Regular, Color.Gray, x + 12, rowY + 14); if (list.Count > visible) { int tx=x+w-5, ty=y+39, th=_listRect.Height-58; using var t=new SolidBrush(Color.FromArgb(29,33,35));g.FillRectangle(t,tx,ty,5,th);int hh=Math.Max(25,th*visible/list.Count);using var h=new SolidBrush(Color.FromArgb(95,105,110));g.FillRectangle(h,tx,ty+(th-hh)*_listScroll/Math.Max(1,list.Count-visible),5,hh); } }
     private static void DrawSingleLine(Graphics g, string text, Rectangle bounds, float size, FontStyle style, Color color) { var state = g.Save(); g.SetClip(bounds); using var f = new Font("Microsoft JhengHei UI", size, style); using var b = new SolidBrush(color); using var sf = new StringFormat { FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter, LineAlignment = StringAlignment.Center }; g.DrawString(text, f, b, bounds, sf); g.Restore(state); }
     private void DrawDetails(Graphics g) { int x = _detailRect.X + 20, y = _detailRect.Y + 20 - _detailScroll, w = _detailRect.Width - 42; var clip = new Rectangle(_detailRect.X + 1, _detailRect.Y + 1, _detailRect.Width - 10, _detailRect.Height - 58); var oldClip = g.Clip; g.SetClip(clip); DrawText(g, _selected == null ? "快捷鍵資訊" : "命令名稱：" + _selected.Command, 12, FontStyle.Bold, Color.WhiteSmoke, x, y, w); using (var p = new Pen(line)) g.DrawLine(p, _detailRect.X, y + 40, _detailRect.Right, y + 40); DrawText(g, "指令描述", 10, FontStyle.Bold, Color.Silver, x, y + 58); DrawText(g, _selected?.Description ?? "選擇清單或上方鍵盤按鍵，查看快捷鍵用途。", 11, FontStyle.Regular, Color.Gainsboro, x, y + 88, w - 5); if (_selected != null) { DrawText(g, "快捷鍵", 10, FontStyle.Bold, Color.Silver, x, y + 150); DrawText(g, _selected.Keys, 12, FontStyle.Bold, accent, x, y + 176, w); DrawText(g, "分類：" + _selected.Category, 10, FontStyle.Regular, Color.Gray, x, y + 215, w); } g.Clip = oldClip; var track = new Rectangle(_detailRect.Right - 8, _detailRect.Y + 12, 4, _detailRect.Height - 72); using var tb = new SolidBrush(Color.FromArgb(29, 33, 35)); g.FillRectangle(tb, track); int thumbH = Math.Max(30, track.Height * 130 / 300); using var th = new SolidBrush(Color.FromArgb(95, 105, 110)); g.FillRectangle(th, new Rectangle(track.X, track.Y + (_detailScroll > 0 ? track.Height - thumbH : 0), track.Width, thumbH)); _deleteRect = new Rectangle(_detailRect.Right - 104, _detailRect.Bottom - 52, 82, 34); _editRect = new Rectangle(_detailRect.Right - 196, _detailRect.Bottom - 52, 82, 34); DrawBox(g, _editRect, keyBg, line, 7); DrawCentered(g, "編輯", _editRect, 10, Color.Silver); DrawBox(g, _deleteRect, Color.FromArgb(59, 38, 39), Color.FromArgb(93, 53, 55), 7); DrawCentered(g, "刪除", _deleteRect, 10, Color.FromArgb(235, 150, 150)); }
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        if (HandleManagerClick(e.Location)) return;
         if (_closeRect.Contains(e.Location)) { Close(); return; } if (_maxRect.Contains(e.Location)) { WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; return; } if (_minRect.Contains(e.Location)) { WindowState = FormWindowState.Minimized; return; }
         if (_hideHotspotRect.Contains(e.Location)) { Hide(); return; }
         if (e.Y < 38) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); return; }
@@ -165,21 +162,73 @@ public sealed class OverlayForm : Form
         if (_addMouseRect.Contains(e.Location)) { _mode = "滑鼠"; using var mouseView = new MouseManagerForm(_items, SaveItems); mouseView.ShowDialog(this); Invalidate(); return; }
         if (_saveRect.Contains(e.Location)) { SaveItems(); return; } if (_editRect.Contains(e.Location) && _selected != null) { EditItem(_selected); return; } if (_deleteRect.Contains(e.Location)) { DeleteSelected(); return; }
         if (_keyboardRect.Contains(e.Location)) { if (_mode == "鍵盤") { var key = HitKey(e.Location); if (key != null) SelectKey(key); } else { var mouseKey = HitMouseKey(e.Location); if (mouseKey != null) SelectMouseAction(mouseKey); } return; }
-        if (_listRect.Contains(e.Location)) { if (e.X < _listRect.X + 160) { int idx = (e.Y - (_listRect.Y + 96)) / 41; if (idx >= 0 && idx < _categories.Length) _category = _categories[idx]; } else { int idx = (e.Y - (_listRect.Y + 66)) / 42; var list = Filtered(); _selected = idx >= 0 && idx < list.Count ? list[idx] : null; } Invalidate(); }
+        if (_listRect.Contains(e.Location)) { if (e.X < _listRect.X + 160) { int idx = (e.Y - (_listRect.Y + 96)) / 41; var cats = ManagerCategories(); if (e.Y >= _listRect.Y + 96 && idx >= 0 && idx < cats.Length) _category = cats[idx]; } else { int idx = e.Y < _listRect.Y + 52 ? -1 : (e.Y - (_listRect.Y + 52)) / 42 + _listScroll; var list = Filtered(); _selected = idx >= 0 && idx < list.Count ? list[idx] : null; } Invalidate(); }
     }
     protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); if (_detailRect.Contains(PointToClient(Cursor.Position))) { _detailScroll = Math.Clamp(_detailScroll - Math.Sign(e.Delta) * 50, 0, 220); Invalidate(_detailRect); } else if (_listRect.Contains(PointToClient(Cursor.Position))) { _listScroll = Math.Max(0, _listScroll - Math.Sign(e.Delta) * 2); Invalidate(_listRect); } }
-    private string? HitKey(Point point) { int x0 = _keyboardRect.X + 14, y0 = _keyboardRect.Y + 14, gap = 5, kw = Math.Max(47, (_keyboardRect.Width - 40) / 16), kh = 34; string[] top = ["Esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"]; for (int i = 0; i < top.Length; i++) if (new Rectangle(x0 + i * (kw + gap), y0, kw, kh).Contains(point)) return top[i]; string[][] rows = [["`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Backspace"], ["Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\"], ["Caps", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "Enter"], ["Shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "Shift"], ["Ctrl", "Win", "Alt", "Space", "Alt", "Ctrl", "←", "↑", "↓", "→"]]; for (int r = 0; r < rows.Length; r++) { int y = y0 + (r + 1) * (kh + 5), x = x0; foreach (var k in rows[r]) { int w = k is "Backspace" or "Enter" or "Caps" ? kw + 22 : k == "Shift" ? kw + 27 : k == "Space" ? kw * 5 + gap * 4 : kw; if (new Rectangle(x, y, w, kh).Contains(point)) return k; x += w + gap; } } return null; }
+    private string? HitKey(Point point) => _keyHits.Where(k => k.Rect.Contains(point)).Select(k => k.Key).FirstOrDefault();
+
     protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); bool before = _minRect.Contains(_mousePoint) || _maxRect.Contains(_mousePoint) || _closeRect.Contains(_mousePoint); bool now = _minRect.Contains(e.Location) || _maxRect.Contains(e.Location) || _closeRect.Contains(e.Location); _mousePoint = e.Location; if (before || now) Invalidate(new Rectangle(ClientSize.Width - 150, 0, 150, 42)); }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _mousePoint = new Point(-1, -1); Invalidate(new Rectangle(ClientSize.Width - 150, 0, 150, 42)); }
     private static void DrawTitleButton(Graphics g, Rectangle r, string glyph, Color fill) { using var b = new SolidBrush(fill); g.FillRectangle(b, r); using var f = new Font("Segoe UI", 12); using var brush = new SolidBrush(Color.Gainsboro); var size = g.MeasureString(glyph, f); g.DrawString(glyph, f, brush, r.X + (r.Width - size.Width) / 2, r.Y + (r.Height - size.Height) / 2 - 1); }
-    private void SelectKey(string key) { _selected = _items.FirstOrDefault(i => i.Keys.Split('+').Any(k => k.Trim().Equals(key, StringComparison.OrdinalIgnoreCase))); Invalidate(); }
-    private void DeleteSelected() { if (_selected == null) return; if (_preset == "Windows") _preset = "自訂快捷鍵"; _items.Remove(_selected); _selected = null; SaveItems(); Invalidate(); }
-    private void EditItem(ShortcutItem? item) { using var form = new ShortcutEditForm(item); if (form.ShowDialog(this) != DialogResult.OK || form.Result == null) return; if (_preset == "Windows") _preset = "自訂快捷鍵"; if (item == null) _items.Add(form.Result); else { item.Command = form.Result.Command; item.Keys = form.Result.Keys; item.Category = form.Result.Category; item.Description = form.Result.Description; } _selected = item ?? form.Result; SaveItems(); _overview?.Reload(_showAllHotkey); Invalidate(); }
-    private void RefreshProfiles() { if (_presetCombo == null) return; var selected = _preset; _presetCombo.Items.Clear(); _presetCombo.Items.AddRange(new object[] { "目前軟體", "Windows" }); foreach (var p in _profiles) _presetCombo.Items.Add(p.Name); _presetCombo.Items.Add("+ 新增軟體…"); _presetCombo.SelectedItem = _presetCombo.Items.Contains(selected) ? selected : "目前軟體"; }
-    private void AddProfile() { using var f = new ProfileEditForm(); if (f.ShowDialog(this) != DialogResult.OK || f.Profile == null) return; if (_profiles.Any(p => p.Name.Equals(f.Profile.Name, StringComparison.OrdinalIgnoreCase))) { MessageBox.Show(this, "這個軟體名稱已存在。"); return; } _profiles.Add(f.Profile); _activeProfile = f.Profile; _preset = f.Profile.Name; _items.Clear(); SaveItems(); }
-    private void LoadItems() { try { if (File.Exists(_dataFile)) { var data = JsonSerializer.Deserialize<ShortcutData>(File.ReadAllText(_dataFile)); if (data != null) { _preset = data.Preset == "自訂快捷鍵" ? "目前軟體" : data.Preset; _showAllHotkey = data.ShowAllHotkey; _mode = data.Mode; if (data.Profiles != null) _profiles.AddRange(data.Profiles); if (_preset == "Windows") LoadWindowsPreset(); else if (_profiles.Count > 0) { _activeProfile = _profiles.FirstOrDefault(p => p.Name == _preset) ?? _profiles[0]; _preset = _activeProfile.Name; _items.AddRange(_activeProfile.Items); } else if (data.Items != null) _items.AddRange(data.Items); } } } catch { } if (_items.Count == 0 && _preset == "Windows") LoadWindowsPreset(); }
+    private void SelectKey(string key) { _selected = Filtered().FirstOrDefault(i => BaseKey(i.Keys).Equals(key, StringComparison.OrdinalIgnoreCase)); Invalidate(); }
+    private void DeleteSelected() { if (_selected == null) return; _items.Remove(_selected); _selected = null; SaveItems(); Invalidate(); }
+    private void EditItem(ShortcutItem? item) { using var form = new ShortcutEditForm(item); if (form.ShowDialog(this) != DialogResult.OK || form.Result == null) return; if (item == null) { form.Result.Layer = _layer; _items.Add(form.Result); } else { item.Command = form.Result.Command; item.Keys = form.Result.Keys; item.Category = form.Result.Category; item.Description = form.Result.Description; } _selected = item ?? form.Result; SaveItems(); _overview?.Reload(_showAllHotkey); Invalidate(); }
+    private void RefreshProfiles() { _refreshingProfiles = true; try { if (_presetCombo == null) return; var selected = _preset; _presetCombo.Items.Clear(); _presetCombo.Items.AddRange(new object[] { "目前軟體", "Windows" }); foreach (var p in _profiles) if (!_presetCombo.Items.Contains(p.Name)) _presetCombo.Items.Add(p.Name); _presetCombo.Items.Add("+ 新增軟體…"); if (!_presetCombo.Items.Contains(selected)) _presetCombo.Items.Add(selected); _presetCombo.SelectedItem = selected; } finally { _refreshingProfiles = false; } }
+    private void AddProfile() { using var f = new ProfileEditForm(); if (f.ShowDialog(this) != DialogResult.OK || f.Profile == null) return; if (f.Profile.Name.Equals("Windows", StringComparison.OrdinalIgnoreCase) || f.Profile.Name == "目前軟體" || f.Profile.Name == "+ 新增軟體…" || _profiles.Any(p => p.Name.Equals(f.Profile.Name, StringComparison.OrdinalIgnoreCase))) { MessageBox.Show(this, "這個軟體名稱已存在。"); return; } _profiles.Add(f.Profile); _activeProfile = f.Profile; _preset = f.Profile.Name; _items.Clear(); SaveItems(); }
+    private void LoadItems()
+    {
+        try
+        {
+            if (File.Exists(_dataFile))
+            {
+                var json = File.ReadAllText(_dataFile);
+                var data = JsonSerializer.Deserialize<ShortcutData>(json);
+                if (data != null)
+                {
+                    _preset = data.Preset == "自訂快捷鍵" ? "目前軟體" : data.Preset;
+                    _showAllHotkey = data.ShowAllHotkey; _mode = data.Mode;
+                    if (data.Profiles != null) _profiles.AddRange(data.Profiles);
+                    _activeProfile = _profiles.FirstOrDefault(p => p.Name == _preset);
+                    if (_activeProfile != null) _items.AddRange(_activeProfile.Items);
+                    else
+                    {
+                        using var document = JsonDocument.Parse(json);
+                        if (document.RootElement.TryGetProperty("Items", out _) && data.Items != null) _items.AddRange(data.Items);
+                        else if (_preset == "Windows") LoadWindowsPreset();
+                    }
+                    StoreCurrentProfile();
+                    return;
+                }
+            }
+        }
+        catch { }
+        if (_preset == "Windows") LoadWindowsPreset();
+        StoreCurrentProfile();
+    }
+    private void StoreCurrentProfile()
+    {
+        _activeProfile = _profiles.FirstOrDefault(p => p.Name == _preset);
+        if (_activeProfile == null)
+        {
+            _activeProfile = new SoftwareProfile { Name = _preset };
+            _profiles.Add(_activeProfile);
+        }
+        _activeProfile.Items = _items.ToList();
+    }
+    private void SwitchProfile(string name)
+    {
+        if (name == _preset) return;
+        StoreCurrentProfile();
+        _preset = name;
+        _activeProfile = _profiles.FirstOrDefault(p => p.Name == name);
+        _items.Clear();
+        if (_activeProfile != null) _items.AddRange(_activeProfile.Items);
+        else if (name == "Windows") LoadWindowsPreset();
+        _selected = null; _category = "全部"; _listScroll = 0;
+        SaveItems(); Invalidate();
+    }
     private void LoadWindowsPreset() { _items.Clear(); _items.AddRange(WindowsShortcuts.Create()); }
-    private void SaveItems() { if (_activeProfile != null) _activeProfile.Items = _items.ToList(); var data = new ShortcutData { Preset = _preset, ShowAllHotkey = _showAllHotkey, Mode = _mode, Items = _items, Profiles = _profiles }; File.WriteAllText(_dataFile, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true })); _overview?.Reload(_showAllHotkey); }
+    private void SaveItems() { StoreCurrentProfile(); TrackHistory(); var data = new ShortcutData { Preset = _preset, ShowAllHotkey = _showAllHotkey, Mode = _mode, Items = _items, Profiles = _profiles }; File.WriteAllText(_dataFile, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true })); _overview?.Reload(_showAllHotkey); }
     private static void DrawText(Graphics g, string text, float size, FontStyle style, Color color, int x, int y, int width = 0) { using var f = new Font("Microsoft JhengHei UI", size, style); using var b = new SolidBrush(color); if (width > 0) g.DrawString(text, f, b, new RectangleF(x, y, width, 100)); else g.DrawString(text, f, b, x, y); }
     private static void DrawCentered(Graphics g, string text, Rectangle r, float size, Color color) { using var f = new Font("Microsoft JhengHei UI", size); using var b = new SolidBrush(color); var s = g.MeasureString(text, f); g.DrawString(text, f, b, r.X + (r.Width - s.Width) / 2, r.Y + (r.Height - s.Height) / 2); }
     private static void DrawBox(Graphics g, Rectangle r, Color fill, Color border, int radius) { using var path = new GraphicsPath(); path.AddArc(r.X, r.Y, radius * 2, radius * 2, 180, 90); path.AddArc(r.Right - radius * 2, r.Y, radius * 2, radius * 2, 270, 90); path.AddArc(r.Right - radius * 2, r.Bottom - radius * 2, radius * 2, radius * 2, 0, 90); path.AddArc(r.X, r.Bottom - radius * 2, radius * 2, radius * 2, 90, 90); path.CloseFigure(); using var b = new SolidBrush(fill); using var p = new Pen(border); g.FillPath(b, path); g.DrawPath(p, path); }
@@ -277,16 +326,28 @@ internal sealed class ShortcutEditForm : Form
 {
     public ShortcutItem? Result { get; private set; }
     private readonly TextBox[] fields = new TextBox[4];
+    private readonly CheckBox _detectShortcut = new() { Text = "偵測", AutoSize = true, Location = new Point(338, 90), Checked = false, ForeColor = Color.Gainsboro };
     public ShortcutEditForm(ShortcutItem? source)
     {
         Text = source == null ? "新增快捷鍵 - KeyTip" : "編輯快捷鍵 - KeyTip"; ClientSize = new Size(440, 360); StartPosition = FormStartPosition.CenterParent; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; BackColor = Color.FromArgb(24, 27, 29); ForeColor = Color.Gainsboro; Font = new Font("Microsoft JhengHei UI", 10);
         string[] labels = ["指令名稱", "快捷鍵組合", "分類", "用途說明"]; string[] values = [source?.Command ?? "", source?.Keys ?? "", source?.Category ?? "一般", source?.Description ?? ""];
         for (int i = 0; i < fields.Length; i++) { int y = 18 + i * 74; Controls.Add(new Label { Text = labels[i], Location = new Point(22, y), AutoSize = true, ForeColor = Color.Silver }); fields[i] = new TextBox { Text = values[i], Location = new Point(22, y + 24), Width = 395, BackColor = Color.FromArgb(17, 20, 21), ForeColor = Color.Gainsboro, BorderStyle = BorderStyle.FixedSingle }; Controls.Add(fields[i]); }
-        fields[1].ReadOnly = true; fields[1].Text = string.IsNullOrWhiteSpace(values[1]) ? "點此欄位後按下快捷鍵組合" : values[1]; fields[1].GotFocus += (_, _) => { if (fields[1].Text == "點此欄位後按下快捷鍵組合") fields[1].Clear(); }; fields[1].KeyDown += CaptureShortcut;
+        fields[1].PlaceholderText = "可直接輸入內容，或勾選偵測";
+        fields[1].KeyDown += CaptureShortcut;
+        _detectShortcut.CheckedChanged += (_, _) =>
+        {
+            fields[1].ReadOnly = _detectShortcut.Checked;
+            fields[1].PlaceholderText = _detectShortcut.Checked ? "請按下快捷鍵組合" : "可直接輸入內容，或勾選偵測";
+            fields[1].Focus();
+            fields[1].SelectionStart = fields[1].TextLength;
+        };
+        Controls.Add(_detectShortcut);
+
         var cancel = new Button { Text = "取消", Location = new Point(238, 320), Width = 82 }; cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); }; var save = new Button { Text = "儲存", Location = new Point(330, 320), Width = 87, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(42, 76, 67), ForeColor = Color.White }; save.Click += (_, _) => { if (string.IsNullOrWhiteSpace(fields[0].Text) || string.IsNullOrWhiteSpace(fields[1].Text)) { MessageBox.Show(this, "請輸入指令名稱與快捷鍵。", "資料不完整"); return; } Result = new ShortcutItem { Command = fields[0].Text.Trim(), Keys = fields[1].Text.Trim(), Category = fields[2].Text.Trim(), Description = fields[3].Text.Trim() }; DialogResult = DialogResult.OK; Close(); }; Controls.AddRange([cancel, save]);
     }
     private void CaptureShortcut(object? sender, KeyEventArgs e)
     {
+        if (!_detectShortcut.Checked) return;
         if (e.KeyCode is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.LWin or Keys.RWin) { fields[1].Text = e.KeyCode is Keys.LWin or Keys.RWin ? "Win" : fields[1].Text; e.SuppressKeyPress = true; return; }
         var parts = new List<string>(); if (e.Control) parts.Add("Ctrl"); if (e.Alt) parts.Add("Alt"); if (e.Shift) parts.Add("Shift");
         if (e.KeyCode != Keys.CapsLock && Control.IsKeyLocked(Keys.CapsLock)) parts.Add("CapsLock");
@@ -312,7 +373,7 @@ internal sealed class ShortcutOverviewForm : Form
     private readonly string _file; private readonly List<ShortcutItem> _items = []; private string _hotkey; private string _preset = "Windows";
     private double _opacity = 1.0;
     public ShortcutOverviewForm(string file, string hotkey) { _file = file; _hotkey = hotkey; Text = "KeyTip 快捷鍵總覽"; Icon = AppIcon.Load(); StartPosition = FormStartPosition.CenterScreen; Size = new Size(1200, 800); MinimumSize = new Size(800, 560); FormBorderStyle = FormBorderStyle.None; BackColor = Color.Black; ForeColor = Color.WhiteSmoke; DoubleBuffered = true; Reload(hotkey); }
-    public void Reload(string hotkey) { _hotkey = hotkey; _items.Clear(); ShortcutData? data = null; try { if (File.Exists(_file)) data = JsonSerializer.Deserialize<ShortcutData>(File.ReadAllText(_file)); } catch { } _preset = data?.Preset ?? "Windows"; if (_preset == "Windows") _items.AddRange(WindowsShortcuts.Create()); else if (data?.Items != null) _items.AddRange(data.Items.Where(i => i != null)); Invalidate(); }
+    public void Reload(string hotkey) { _hotkey = hotkey; _items.Clear(); ShortcutData? data = null; try { if (File.Exists(_file)) data = JsonSerializer.Deserialize<ShortcutData>(File.ReadAllText(_file)); } catch { } _preset = data?.Preset ?? "Windows"; var profile = data?.Profiles?.FirstOrDefault(p => p.Name == _preset); if (profile != null) _items.AddRange(profile.Items); else if (data?.Items != null) _items.AddRange(data.Items.Where(i => i != null)); else if (_preset == "Windows") _items.AddRange(WindowsShortcuts.Create()); Invalidate(); }
     public void LoadItems(IEnumerable<ShortcutItem> items, string title, string hotkey) { _hotkey = hotkey; _items.Clear(); _items.AddRange(items); Text = title + " 快捷鍵"; Invalidate(); }
     protected override void OnPaint(PaintEventArgs e)
     {
